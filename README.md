@@ -1,2 +1,77 @@
-# TEDUND2BESMATT1GR2_ORCHESTRATOR
-SCEA (TED UCSal, GR2, 2ª unidade): orquestrador das sagas, documentação e ambiente
+# SCEA — Orquestrador e ambiente do sistema
+
+Parte da 2ª unidade do TED de Arquitetura de Software (UCSal, GR2): o SCEA (Sistema de Controle de Espaços
+Acadêmicos) passa de monólito modular a microsserviços com composição por orquestração.
+
+Este repositório reúne:
+
+- o **orquestrador**, que coordena as operações que escrevem em mais de um serviço (ORQ-01 a ORQ-05);
+- a **infraestrutura compartilhada** (`compose.yaml`): RabbitMQ e Mailpit;
+- a documentação e os scripts do sistema inteiro.
+
+## Arquitetura
+
+```
+ Angular (front da 1ª unidade) ──▶ gateway :8080
+                                     ├─ operações de um serviço ──────────────▶ serviço
+                                     └─ operações em vários (4 sagas) ──▶ orchestrator ──▶ serviços
+ discovery :8761  ◀── todos se registram e descobrem uns aos outros pelo nome
+
+ academic, identity, spaces, requests ──eventos de auditoria──▶ RabbitMQ ──▶ audit
+ identity ──e-mail──▶ Mailpit
+ cada serviço ──▶ o próprio PostgreSQL (no repositório do serviço)
+```
+
+## Repositórios
+
+| Componente | Repositório | Porta | Banco (porta) |
+|---|---|---|---|
+| Service Discovery (Eureka) | [TEDUND2BESMATT1GR2_DISCOVERY](https://github.com/p1lloww/TEDUND2BESMATT1GR2_DISCOVERY) | 8761 | — |
+| API Gateway | [TEDUND2BESMATT1GR2_GATEWAY](https://github.com/p1lloww/TEDUND2BESMATT1GR2_GATEWAY) | 8080 | — |
+| Orquestrador | este repositório | 8090 | — |
+| academic-service | [TEDUND2BESMATT1GR2_ACADEMIC](https://github.com/p1lloww/TEDUND2BESMATT1GR2_ACADEMIC) | 8081 | 5433 |
+| identity-service | [TEDUND2BESMATT1GR2_IDENTITY](https://github.com/p1lloww/TEDUND2BESMATT1GR2_IDENTITY) | 8082 | 5434 |
+| spaces-service | TEDUND2BESMATT1GR2_SPACES (MadureiraHenrique) | 8083 | 5435 |
+| requests-service | TEDUND2BESMATT1GR2_REQUESTS (MadureiraHenrique) | 8084 | 5436 |
+| audit-service | [TEDUND2BESMATT1GR2_AUDIT](https://github.com/p1lloww/TEDUND2BESMATT1GR2_AUDIT) | 8085 | 5437 |
+| RabbitMQ | `compose.yaml` deste repositório | 5672, painel 15672 | — |
+| Mailpit | `compose.yaml` deste repositório | SMTP 1025, caixa 8025 | — |
+
+O PostgreSQL de cada serviço fica no repositório do serviço e sobe junto com ele (D50).
+
+## Infraestrutura compartilhada
+
+Sobe **antes** de qualquer serviço. Requer Docker com Compose.
+
+```bash
+cp .env.example .env      # uma vez; ajuste as portas se já estiverem em uso
+docker compose up -d --wait
+docker compose down       # para parar (as filas duráveis ficam no volume rabbitmq-data)
+```
+
+| O quê | Endereço | Acesso |
+|---|---|---|
+| Painel do RabbitMQ | http://localhost:15672 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` do `.env` |
+| Caixa do Mailpit | http://localhost:8025 | sem login |
+
+Todas as portas são publicadas só em `127.0.0.1` (D33): nada fica exposto na rede.
+
+Os serviços se conectam com:
+
+```yaml
+spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: scea
+    password: scea-dev
+  mail:
+    host: localhost
+    port: 1025
+```
+
+## Portas em uso na máquina
+
+O gateway precisa da porta **8080**, porque o proxy de desenvolvimento do front da 1ª unidade manda `/api/**`
+para `localhost:8080` (D51). Se outro projeto estiver usando a 8080, pare-o antes de subir o SCEA. As portas
+do RabbitMQ e do Mailpit podem ser trocadas no `.env`.

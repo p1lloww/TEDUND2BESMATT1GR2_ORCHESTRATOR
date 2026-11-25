@@ -1,0 +1,47 @@
+# Infraestrutura compartilhada do SCEA (INF-04, D50): só o que é usado por mais de um serviço.
+# O PostgreSQL de cada microsserviço fica no repositório dele; aqui ficam a fila e o e-mail.
+#
+#   academic, identity, spaces, requests ──publicam──▶ rabbitmq ──fila audit.events──▶ audit
+#   identity ──SMTP──▶ mailpit ──caixa web──▶ navegador (convites e "esqueci minha senha", D25)
+#
+# Os serviços rodam fora do Docker, na própria máquina: as portas são publicadas só em 127.0.0.1 (D33).
+# Sobe ANTES de qualquer serviço:  docker compose up -d
+
+name: scea-infra
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?defina RABBITMQ_USER no .env (copie o .env.example)}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env (copie o .env.example)}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"        # AMQP: os serviços
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"   # painel web
+    volumes:
+      # Mensagens de filas duráveis sobrevivem a um restart do container.
+      - rabbitmq-data:/var/lib/rabbitmq
+
+  mailpit:
+    image: axllent/mailpit:v1.31
+    restart: unless-stopped
+    environment:
+      # Guarda só as últimas mensagens, para a caixa não crescer para sempre.
+      MP_MAX_MESSAGES: 500
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"    # SMTP: o identity-service envia aqui
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"      # caixa web: onde se abrem os links de convite (D33)
+
+volumes:
+  rabbitmq-data:
