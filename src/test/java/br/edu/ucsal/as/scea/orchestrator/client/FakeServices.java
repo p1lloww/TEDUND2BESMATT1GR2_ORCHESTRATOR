@@ -16,25 +16,25 @@ import org.springframework.test.context.DynamicPropertyRegistry;
  * "METHOD /path" (200 with {} when nothing was set). The addresses go to the fixed discovery list
  * ({@code spring.cloud.discovery.client.simple}), so the load balanced clients resolve them as with the Eureka.
  */
-final class FakeServices {
+public final class FakeServices {
 
-    record Call(String service, String method, String path, String body, String authorization) {
+    public record Call(String service, String method, String path, String body, String authorization) {
     }
 
-    record Answer(int status, String contentType, String body) {
-        static Answer json(int status, String body) {
+    public record Answer(int status, String contentType, String body) {
+        public static Answer json(int status, String body) {
             return new Answer(status, "application/json", body);
         }
     }
 
-    static final List<Call> CALLS = new CopyOnWriteArrayList<>();
-    static final Map<String, Answer> ANSWERS = new ConcurrentHashMap<>();
+    public static final List<Call> CALLS = new CopyOnWriteArrayList<>();
+    public static final Map<String, Answer> ANSWERS = new ConcurrentHashMap<>();
     private static final Map<String, HttpServer> SERVERS = new ConcurrentHashMap<>();
 
     private FakeServices() {
     }
 
-    static void register(DynamicPropertyRegistry registry, String... names) {
+    public static void register(DynamicPropertyRegistry registry, String... names) {
         for (String name : names) {
             HttpServer server = SERVERS.computeIfAbsent(name, FakeServices::start);
             registry.add("spring.cloud.discovery.client.simple.instances." + name + "[0].uri",
@@ -43,7 +43,7 @@ final class FakeServices {
     }
 
     /** A service in the discovery list whose port nobody listens to: connection refused. */
-    static void registerDown(DynamicPropertyRegistry registry, String name) throws IOException {
+    public static void registerDown(DynamicPropertyRegistry registry, String name) throws IOException {
         int port;
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
@@ -51,7 +51,7 @@ final class FakeServices {
         registry.add("spring.cloud.discovery.client.simple.instances." + name + "[0].uri", () -> "http://localhost:" + port);
     }
 
-    static void reset() {
+    public static void reset() {
         CALLS.clear();
         ANSWERS.clear();
     }
