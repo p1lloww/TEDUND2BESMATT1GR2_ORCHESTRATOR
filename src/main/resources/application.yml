@@ -1,0 +1,49 @@
+server:
+  port: ${PORT:8090}
+
+spring:
+  application:
+    # Name in the Eureka: the gateway routes the sagas to lb://orchestrator (INF-02).
+    name: orchestrator
+  config:
+    import: optional:file:.env[.properties]
+  jackson:
+    time-zone: America/Bahia
+    deserialization:
+      # Unknown JSON fields are refused (400) instead of silently ignored (GES-06).
+      fail-on-unknown-properties: true
+
+  web:
+    # Validation messages always in Portuguese, whatever the browser language (GES-06, RNF003).
+    locale: pt_BR
+    locale-resolver: fixed
+    error:
+      include-stacktrace: never
+      include-message: never
+
+# OpenAPI/Swagger (GES-06, RNF028): on in development, turned off by the prod profile.
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Finds a service that just started in ~5 s instead of the default 30 s.
+    registry-fetch-interval-seconds: 5
+  instance:
+    hostname: localhost
+    # Heartbeat every 5 s; removed from the registry ~20 s after stopping without notice (INF-01).
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 10
+
+scea:
+  # Same secret in every service: the identity-service signs, the others check (D09, D49).
+  jwt:
+    secret: ${SCEA_JWT_SECRET:}
+  # Time limit of each call to a service: a saga never hangs waiting (ORQ-01).
+  clients:
+    timeout: ${SCEA_CLIENTS_TIMEOUT:PT5S}

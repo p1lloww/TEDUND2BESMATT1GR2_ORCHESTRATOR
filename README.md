@@ -39,6 +39,25 @@ Este repositório reúne:
 
 O PostgreSQL de cada serviço fica no repositório do serviço e sobe junto com ele (D50).
 
+## Orquestrador (porta 8090)
+
+Coordena as operações que escrevem em mais de um serviço como **sagas** (D46): chama cada serviço na ordem e,
+se um passo falha, desfaz os anteriores (compensação). Não tem banco nem regra de negócio própria.
+
+```
+gateway ──(POST /professors etc.)──▶ orchestrator ──clientes @HttpExchange──▶ academic, identity, spaces, requests
+                                        │ repassa o token de quem iniciou a saga (D54)
+                                        └ erro de um serviço ──▶ o mesmo status e o mesmo JSON de erro ao front
+```
+
+Os contratos das rotas internas que ele chama estão em [docs/CONTRATOS_INTERNOS.md](docs/CONTRATOS_INTERNOS.md).
+
+```bash
+cp .env.example .env      # uma vez; SCEA_JWT_SECRET igual ao dos outros serviços
+./mvnw test
+./mvnw spring-boot:run    # discovery no ar; registra-se como ORCHESTRATOR
+```
+
 ## Infraestrutura compartilhada
 
 Sobe **antes** de qualquer serviço. Requer Docker com Compose.
