@@ -72,7 +72,8 @@ gateway ──(POST /professors etc.)──▶ orchestrator ──clientes @Http
                                         └ erro de um serviço ──▶ o mesmo status e o mesmo JSON de erro ao front
 ```
 
-Os contratos das rotas internas que ele chama estão em [docs/CONTRATOS_INTERNOS.md](docs/CONTRATOS_INTERNOS.md).
+Os contratos das rotas internas que ele chama estão em [docs/CONTRATOS_INTERNOS.md](docs/CONTRATOS_INTERNOS.md). As
+decisões da arquitetura (D46 a D57, além das da 1ª unidade) estão em [docs/DECISOES.md](docs/DECISOES.md).
 
 ```bash
 cp .env.example .env      # uma vez; SCEA_JWT_SECRET igual ao dos outros serviços
