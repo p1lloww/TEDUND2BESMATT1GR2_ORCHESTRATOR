@@ -39,6 +39,28 @@ Este repositório reúne:
 
 O PostgreSQL de cada serviço fica no repositório do serviço e sobe junto com ele (D50).
 
+## Subir e parar o sistema inteiro
+
+Requer Java 21, Docker e os repositórios **lado a lado** numa mesma pasta (o `TEDUND1BESMATT1GR2_FRONT` só para
+o `--front`). Um comando sobe tudo, na ordem e esperando cada peça:
+
+```bash
+scripts/start.sh            # infraestrutura ──▶ discovery ──▶ audit ──▶ academic, identity (spaces, requests) ──▶ orquestrador ──▶ gateway
+scripts/start.sh --build    # empacota tudo de novo antes (necessário depois de um git pull)
+scripts/start.sh --front    # também o front da 1ª unidade em http://localhost:4200
+scripts/status.sh           # o que está no ar: processo, health, registro no Eureka e banco de cada aplicação
+scripts/stop.sh             # para tudo (aplicações saem do Eureka; bancos e filas ficam nos volumes)
+```
+
+- Cada aplicação roda o próprio `.jar` a partir da sua pasta (lê o `.env` dela; se faltar, é criado do
+  `.env.example`). O banco de cada serviço sobe pelo `compose.yaml` dele, antes da aplicação.
+- O **audit-service sobe antes dos outros serviços**: ele cria a fila da auditoria, então o primeiro evento das
+  outbox já encontra destino. O **gateway sobe por último**: quando ele responde, tudo atrás já está no ar.
+- Um serviço cujo repositório não está na pasta (ex.: `TEDUND2BESMATT1GR2_SPACES`) é pulado com um aviso.
+- Uma porta ocupada por outro programa (ex.: outro projeto na 8080) faz o script parar antes de subir qualquer coisa.
+- Logs em `logs/<app>.log` (e `logs/<app>.build.log` do empacotamento). Se uma aplicação não sobe, o script mostra
+  as últimas linhas do log dela.
+
 ## Orquestrador (porta 8090)
 
 Coordena as operações que escrevem em mais de um serviço como **sagas** (D46): chama cada serviço na ordem e,

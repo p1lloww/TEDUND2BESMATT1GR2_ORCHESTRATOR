@@ -34,3 +34,6 @@ build/
 
 ### Environment ###
 .env
+
+### Logs of scripts/start.sh (INF-05)
+logs/
