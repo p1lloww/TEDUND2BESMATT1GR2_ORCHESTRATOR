@@ -15,7 +15,6 @@ Os clientes do orquestrador estão em `src/main/java/br/edu/ucsal/as/scea/orches
 | `POST /internal/professors` | `{centerId, registrationNumber, fullName, email, phone}` | 201 `ProfessorResponse` (sem conta) | ORQ-02 passo |
 | `DELETE /internal/professors/{id}` | — | 204; 422 se já tem histórico ou coordenação | ORQ-02 compensação |
 | `PUT /internal/professors/{id}` | `{registrationNumber, fullName, email, phone}` | 200 `{professor, previousEmail}` | ORQ-03 passo |
-| `PUT /internal/professors/{id}/email` | `{email}` | 200 `ProfessorResponse` | sem uso: o ORQ-03 desfaz a edição inteira (sai no EST-04) |
 | `PATCH /internal/professors/{id}/deactivate` | `{reason}` | 200 `ProfessorResponse` | ORQ-04 passo |
 | `PATCH /internal/professors/{id}/reactivate` | — | 200 `ProfessorResponse` | ORQ-04 compensação |
 | `GET /professors/{id}` (rota pública, token do admin) | — | 200 `ProfessorResponse` | ORQ-03: os dados de antes, para desfazer a edição inteira com o `PUT /internal/professors/{id}` |
@@ -46,6 +45,7 @@ A instalação de software (RF036) deixa de chamar o spaces direto: o orquestrad
 |---|---|---|---|
 | `POST /internal/spaces/{labId}/software` | `InstalledSoftware` | 201 `{softwareId}`; o mesmo `registerInstalledSoftware` do monólito (com o log) | ORQ-05 passo 2, um por software |
 | `DELETE /internal/spaces/{labId}/software/{softwareId}` | — | 204 (com o log) | ORQ-05 compensação |
+| `GET /internal/spaces/centers/{centerId}/active` | — | 200 `{"hasActiveSpaces": true\|false}`: o `CenterSpacesQuery.hasActiveSpaces` do monólito (D28) | usada pelo **academic** (EST-04) antes de inativar um CA; sem o spaces no ar, o academic responde 503 |
 
 ## A saga da instalação (ORQ-05), para referência
 
