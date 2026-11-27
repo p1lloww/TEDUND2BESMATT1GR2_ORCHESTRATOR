@@ -3,12 +3,14 @@ package br.edu.ucsal.as.scea.orchestrator.saga;
 import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.NewProfessor;
 import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.Professor;
 import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.ProfessorChanges;
+import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.Reason;
 import br.edu.ucsal.as.scea.shared.security.AccessProfiles;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -26,15 +28,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/professors")
 @PreAuthorize(AccessProfiles.ADMIN)
-@Tag(name = "Docente (sagas)", description = "Cadastro e edição de docente com a conta de acesso (RF015, RF016)")
+@Tag(name = "Docente (sagas)", description = "Cadastro, edição e inativação de docente com a conta de acesso (RF015 a RF017)")
 public class ProfessorSagaController {
 
     private final ProfessorRegistrationSaga registration;
     private final ProfessorUpdateSaga update;
+    private final ProfessorDeactivationSaga deactivation;
 
-    public ProfessorSagaController(ProfessorRegistrationSaga registration, ProfessorUpdateSaga update) {
+    public ProfessorSagaController(ProfessorRegistrationSaga registration, ProfessorUpdateSaga update,
+                                   ProfessorDeactivationSaga deactivation) {
         this.registration = registration;
         this.update = update;
+        this.deactivation = deactivation;
     }
 
     @PostMapping
@@ -50,5 +55,12 @@ public class ProfessorSagaController {
             + "conta recusar, a edição inteira é desfeita e o erro do identity é devolvido (ORQ-03)")
     public Professor update(@PathVariable UUID id, @RequestBody ProfessorChanges changes) {
         return update.update(id, changes);
+    }
+
+    @PatchMapping("/{id}/deactivate")
+    @Operation(summary = "Inativa o docente com o motivo (academic) e bloqueia a conta (identity); se a conta não for "
+            + "bloqueada, o docente é reativado e o erro do identity é devolvido (ORQ-04)")
+    public Professor deactivate(@PathVariable UUID id, @RequestBody Reason reason) {
+        return deactivation.deactivate(id, reason);
     }
 }

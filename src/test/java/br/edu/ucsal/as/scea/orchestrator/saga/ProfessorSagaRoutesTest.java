@@ -151,6 +151,31 @@ class ProfessorSagaRoutesTest {
         assertThat(FakeServices.CALLS).extracting(Call::authorization).containsOnly("Bearer " + token);
     }
 
+    /** ORQ-04 through the orchestrator: the identity down after the deactivation reactivates the professor. */
+    @Test
+    void deactivationWithTheAccountNotBlockedReactivatesTheProfessor() throws Exception {
+        FakeServices.ANSWERS.put("PATCH /internal/professors/" + PROFESSOR_ID + "/deactivate",
+                Answer.json(200, PROFESSOR.replace("\"ACTIVE\"", "\"INACTIVE\"")));
+        FakeServices.ANSWERS.put("PATCH /internal/accounts/professors/" + PROFESSOR_ID + "/deactivate", Answer.json(404,
+                "{\"status\":404,\"error\":\"Não encontrado\",\"message\":\"Conta de acesso do docente não encontrada.\","
+                        + "\"path\":\"/internal/accounts/professors/x/deactivate\",\"timestamp\":\"2026-11-27T03:00:00-03:00\",\"fields\":[]}"));
+        FakeServices.ANSWERS.put("PATCH /internal/professors/" + PROFESSOR_ID + "/reactivate", Answer.json(200, PROFESSOR));
+
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/professors/" + PROFESSOR_ID + "/deactivate"))
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + token("ADMIN"))
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"reason\":\"Afastamento\"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(response.body()).contains("Conta de acesso do docente não encontrada.");
+        assertThat(FakeServices.CALLS).extracting(Call::service, Call::method, Call::path).containsExactly(
+                tuple("academic-service", "PATCH", "/internal/professors/" + PROFESSOR_ID + "/deactivate"),
+                tuple("identity-service", "PATCH", "/internal/accounts/professors/" + PROFESSOR_ID + "/deactivate"),
+                tuple("academic-service", "PATCH", "/internal/professors/" + PROFESSOR_ID + "/reactivate"));
+        assertThat(FakeServices.CALLS.getFirst().body()).contains("\"reason\":\"Afastamento\"");
+    }
+
     private HttpResponse<String> post(String body, String token) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/professors"))
                 .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)
