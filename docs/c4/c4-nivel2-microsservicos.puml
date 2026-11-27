@@ -1,0 +1,117 @@
+@startuml c4-nivel2-microsservicos
+' C4 nível 2 (Contêineres) do SCEA na 2ª unidade: o monólito quebrado em microsserviços. Card DOC-02.
+' Fonte da verdade: docs/DECISOES.md (D46 a D57), docs/CONTRATOS_INTERNOS.md e o código dos repositórios TEDUND2BESMATT1GR2_*.
+!include <C4/C4_Container>
+!include c4-comum.puml
+
+LAYOUT_TOP_DOWN()
+
+title <b>[Diagrama de Contêineres]</b> SCEA — arquitetura em microsserviços (2ª unidade)\n<size:12>Nível 2 do modelo C4: gateway, discovery, orquestrador, cinco serviços com o próprio banco, mensageria e e-mail</size>
+
+Person(pessoas, "Administrador, Colaborador, Usuário", "Os três perfis da 1ª unidade (RF001, RF002), acumuláveis na mesma conta.")
+
+System_Boundary(scea, "SCEA — Sistema de Controle de Espaços Acadêmicos") {
+
+  Container(spa, "Front-End Application", "Angular (o da 1ª unidade, sem mudança)", "Telas e menus por perfil. Chama /api/** no proxy de desenvolvimento, que repassa ao gateway (D51).")
+
+  Container(gateway, "API Gateway", "Spring Cloud Gateway (WebFlux), :8080", "Única porta do sistema, com os caminhos do monólito (D51). CORS, conferência do token (assinatura local e versão pelo identity, D49) e rotas por prefixo; as 4 sagas vão ao orquestrador; /internal/** nunca é repassado.", $tags="infra")
+
+  Container(discovery, "Service Discovery", "Spring Cloud Netflix Eureka, :8761", "Lista de quem está no ar. Toda aplicação se registra (heartbeat de 5 s) e encontra as outras pelo nome.", $tags="infra")
+
+  Container(orq, "Orquestrador", "Spring Boot, :8090, sem banco", "As 4 sagas: chama os serviços na ordem e desfaz os passos já feitos se um falhar (compensação, D46, D53, D55, D56).", $tags="infra")
+
+  Container(academic, "academic-service", "Spring Boot, :8081", "Estrutura acadêmica: IES, CAs, cursos, turnos, docentes e relatórios em PDF (RF004 a RF024).")
+  Container(identity, "identity-service", "Spring Boot, :8082", "Login, emissão do JWT, contas, perfis, convite e redefinição de senha (RF001 a RF003, RF019, RF048 a RF050).")
+  Container(spaces, "spaces-service", "Spring Boot, :8083", "Espaços, laboratórios e softwares instalados (RF025 a RF029, RF038).", $tags="henrique")
+  Container(requests, "requests-service", "Spring Boot, :8084", "Solicitações de reserva e de software, aprovação e relatórios (RF030 a RF047).", $tags="henrique")
+  Container(audit, "audit-service", "Spring Boot, :8085", "Grava o log de auditoria recebido pela fila e o mostra ao administrador (RF021, RF022, D08).")
+
+  ContainerDb(dbAcademic, "scea_academic", "PostgreSQL 17, :5433", "IES, CAs, cursos, docentes + audit_outbox")
+  ContainerDb(dbIdentity, "scea_identity", "PostgreSQL 17, :5434", "contas, perfis, links de senha + audit_outbox")
+  ContainerDb(dbSpaces, "scea_spaces", "PostgreSQL 17, :5435", "espaços e softwares")
+  ContainerDb(dbRequests, "scea_requests", "PostgreSQL 17, :5436", "solicitações e reservas")
+  ContainerDb(dbAudit, "scea_audit", "PostgreSQL 17, :5437", "audit_log imutável")
+
+  ContainerQueue(rabbit, "RabbitMQ", "exchange scea.audit (topic) → fila audit.events (+ DLQ)", "Mensageria da auditoria (D48).")
+}
+
+System_Ext(mailpit, "Servidor de e-mail", "Mailpit (SMTP :1025, caixa :8025) em desenvolvimento e na demonstração (D25, D33).")
+
+' ---------------------------------------------------------------- HTTP público
+Rel(pessoas, spa, "Usa", "navegador")
+Rel(spa, gateway, "Chama a API (/api → :8080)", "REST/JSON, JWT Bearer", $tags="publico")
+Rel(gateway, academic, "/institutions, /academic-centers, /courses, /shifts, GET /professors, /academic-reports", "HTTP", $tags="publico")
+Rel(gateway, identity, "/auth, /accounts", "HTTP", $tags="publico")
+Rel(gateway, spaces, "/spaces, /computer-types", "HTTP", $tags="publico")
+Rel(gateway, requests, "/reservations, /software-requests, /my-requests, /request-reports", "HTTP", $tags="publico")
+Rel(gateway, audit, "/audit-logs", "HTTP", $tags="publico")
+Rel(gateway, orq, "POST /professors, PUT /professors/{id}, PATCH …/deactivate, PATCH /software-requests/{id}/install", "HTTP", $tags="publico")
+
+' ---------------------------------------------------------------- HTTP interno (/internal)
+Rel(gateway, identity, "GET /internal/tokens/current: o token ainda vale?", "HTTP", $tags="internal")
+Rel(academic, identity, "conta do docente, e-mail de login do emissor", "HTTP /internal", $tags="internal")
+Rel(academic, spaces, "o CA tem espaços ativos? (D28)", "HTTP /internal", $tags="internal")
+
+' ---------------------------------------------------------------- sagas
+Rel(orq, academic, "Sagas de docente: 1º passo e compensação (cadastra/apaga, edita/regrava, inativa/reativa)", "HTTP /internal", $tags="saga")
+Rel(orq, identity, "Sagas de docente: 2º passo (cria conta e convite, troca login, bloqueia conta)", "HTTP /internal", $tags="saga")
+Rel(orq, requests, "Saga da instalação: confere e marca Instalada", "HTTP /internal", $tags="saga")
+Rel(orq, spaces, "Saga da instalação: registra e, na compensação, remove o software", "HTTP /internal", $tags="saga")
+
+' ---------------------------------------------------------------- dados
+Rel(academic, dbAcademic, "Lê e grava", "JDBC")
+Rel(identity, dbIdentity, "Lê e grava", "JDBC")
+Rel(spaces, dbSpaces, "Lê e grava", "JDBC")
+Rel(requests, dbRequests, "Lê e grava", "JDBC")
+Rel(audit, dbAudit, "Só INSERT", "JDBC")
+
+' ---------------------------------------------------------------- auditoria e e-mail
+Rel(academic, rabbit, "Publica o evento da outbox", "AMQP", $tags="amqp")
+Rel(identity, rabbit, "Publica o evento da outbox", "AMQP", $tags="amqp")
+Rel(spaces, rabbit, "Publica o evento da outbox", "AMQP", $tags="amqp")
+Rel(requests, rabbit, "Publica o evento da outbox", "AMQP", $tags="amqp")
+Rel(rabbit, audit, "Entrega da fila audit.events", "AMQP", $tags="amqp")
+Rel(identity, mailpit, "Convite e redefinição de senha", "SMTP")
+
+' ---------------------------------------------------------------- Eureka (quem procura outros serviços pelo nome)
+Rel(gateway, discovery, "Onde está cada serviço? (lb://)", "HTTP", $tags="eureka")
+Rel(orq, discovery, "Onde está cada serviço?", "HTTP", $tags="eureka")
+Rel(academic, discovery, "Onde estão o identity e o spaces?", "HTTP", $tags="eureka")
+
+note right of discovery
+  <b>Registro (INF-01, D57)</b>
+  Todas as aplicações se registram ao subir,
+  mandam heartbeat a cada 5 s e saem ao parar.
+  Sem heartbeat por ~10 s, o Eureka as remove.
+end note
+
+note right of orq
+  <b>As 4 sagas (D46, D53, D55, D56)</b>
+  1. Cadastro de docente: academic cria → identity cria a conta;
+     falhou? academic apaga o docente.
+  2. Edição com troca de e-mail: academic edita → identity troca o login;
+     falhou? academic regrava os dados de antes.
+  3. Inativação de docente: academic inativa → identity bloqueia a conta;
+     falhou? academic reativa (nova entrada no histórico).
+  4. Instalação de software: requests confere → spaces registra →
+     requests marca Instalada; falhou? spaces remove o registrado.
+  Erro do serviço volta ao front igual; compensação que falha = 500.
+end note
+
+note bottom of rabbit
+  <b>Outbox (D48)</b>
+  Cada serviço grava o evento na audit_outbox na MESMA transação da
+  operação; um job a cada 2 s publica e só marca enviado com a
+  confirmação do RabbitMQ. RabbitMQ fora não perde evento nem desfaz
+  a operação. O audit grava pelo eventId (sem duplicar).
+end note
+
+note left of gateway
+  <b>Segurança (D49, D54)</b>
+  Gateway: assinatura e validade local, versão no identity.
+  Cada serviço: resource server JWT + @PreAuthorize por perfil.
+  /internal: token do usuário repassado, sem checar perfil.
+end note
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,46 @@
+' Configuração comum dos diagramas C4 do SCEA (DOC-07 e DOC-08).
+' Incluído logo depois do include da biblioteca C4 (C4_Context, C4_Container ou C4_Component).
+
+' Layout embutido no PlantUML: dispensa instalar o Graphviz.
+!pragma layout smetana
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam wrapWidth 260
+skinparam maxMessageSize 220
+
+' Legenda em português. O "▯" de algumas linhas é a amostra da cor da borda, desenhada pela biblioteca.
+!$LEGEND_TITLE_TEXT = "Legenda"
+!$LEGEND_BOUNDARY = "fronteira"
+UpdateElementStyle("person", $legendText="pessoa")
+UpdateElementStyle("system", $legendText="sistema de software")
+UpdateElementStyle("external_system", $legendText="sistema externo")
+UpdateElementStyle("container", $legendText="contêiner")
+UpdateElementStyle("external_container", $legendText="contêiner externo")
+UpdateElementStyle("component", $legendText="componente")
+UpdateBoundaryStyle($elementName="system", $type="sistema de software", $legendText="fronteira do sistema")
+UpdateBoundaryStyle($elementName="container", $type="contêiner", $legendText="fronteira do contêiner")
+UpdateBoundaryStyle($elementName="boundary", $legendText="fronteira")
+
+' Estilo das notas de restrição (requisitos e decisões citados no diagrama).
+skinparam NoteTextAlignment left
+skinparam note {
+  BackgroundColor #FFF8E1
+  BorderColor #B28704
+  FontSize 11
+}
+
+' Tags reutilizadas pelos níveis 2 e 3.
+AddElementTag("borda", $bgColor="#5C6BC0", $borderColor="#3949AB", $fontColor="#FFFFFF", $legendText="ponto de entrada (proxy)")
+AddBoundaryTag("rede", $bgColor="#FFFFFF", $borderColor="#C62828", $fontColor="#C62828", $borderStyle=DashedLine(), $legendText="rede interna do Docker Compose (sem porta publicada)")
+AddRelTag("interno", $textColor="#C62828", $lineColor="#C62828", $lineStyle=DashedLine(), $legendText="tráfego só dentro da rede interna")
+
+' ---------------------------------------------------------------- 2ª unidade (DOC-02): tipos de ligação
+' HTTP público (front ──▶ gateway ──▶ serviços), HTTP interno (/internal, nunca exposto pelo gateway, D47),
+' passos das sagas (orquestrador, D46), mensagens AMQP (auditoria, D48) e consulta/registro no Eureka.
+AddRelTag("publico", $textColor="#1565C0", $lineColor="#1565C0", $legendText="HTTP público (REST/JSON, JWT)")
+AddRelTag("internal", $textColor="#C62828", $lineColor="#C62828", $lineStyle=DashedLine(), $legendText="HTTP interno /internal (só entre serviços, D47, D54)")
+AddRelTag("saga", $textColor="#6A1B9A", $lineColor="#6A1B9A", $lineThickness=3, $legendText="passo de saga do orquestrador (D46, D53)")
+AddRelTag("amqp", $textColor="#E65100", $lineColor="#E65100", $legendText="mensagem AMQP (auditoria por outbox, D48)")
+AddRelTag("eureka", $textColor="#757575", $lineColor="#9E9E9E", $lineStyle=DottedLine(), $legendText="consulta ao Eureka (Service Discovery)")
+AddElementTag("henrique", $bgColor="#90A4AE", $borderColor="#546E7A", $fontColor="#FFFFFF", $legendText="serviço do Henrique (não entregue em 27/11/2026)")
+AddElementTag("infra", $bgColor="#5C6BC0", $borderColor="#3949AB", $fontColor="#FFFFFF", $legendText="infraestrutura (gateway, discovery, orquestrador)")
