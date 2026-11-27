@@ -11,6 +11,12 @@ Este repositório reúne:
 
 ## Arquitetura
 
+![Diagrama C4 de contêineres do SCEA em microsserviços](docs/c4/c4-nivel2-microsservicos.png)
+
+Diagrama C4 nível 2 (fonte e legenda em [docs/c4](docs/c4/README.md)): azul é HTTP público, vermelho tracejado é
+`/internal` entre serviços, roxo são os passos das 4 sagas, laranja é a auditoria pela fila e cinza pontilhado é a
+consulta ao Eureka. Resumo em texto:
+
 ```
  Angular (front da 1ª unidade) ──▶ gateway :8080
                                      ├─ operações de um serviço ──────────────▶ serviço
