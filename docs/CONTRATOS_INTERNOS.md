@@ -15,9 +15,10 @@ Os clientes do orquestrador estão em `src/main/java/br/edu/ucsal/as/scea/orches
 | `POST /internal/professors` | `{centerId, registrationNumber, fullName, email, phone}` | 201 `ProfessorResponse` (sem conta) | ORQ-02 passo |
 | `DELETE /internal/professors/{id}` | — | 204; 422 se já tem histórico ou coordenação | ORQ-02 compensação |
 | `PUT /internal/professors/{id}` | `{registrationNumber, fullName, email, phone}` | 200 `{professor, previousEmail}` | ORQ-03 passo |
-| `PUT /internal/professors/{id}/email` | `{email}` | 200 `ProfessorResponse` | ORQ-03 compensação |
+| `PUT /internal/professors/{id}/email` | `{email}` | 200 `ProfessorResponse` | sem uso: o ORQ-03 desfaz a edição inteira (sai no EST-04) |
 | `PATCH /internal/professors/{id}/deactivate` | `{reason}` | 200 `ProfessorResponse` | ORQ-04 passo |
 | `PATCH /internal/professors/{id}/reactivate` | — | 200 `ProfessorResponse` | ORQ-04 compensação |
+| `GET /professors/{id}` (rota pública, token do admin) | — | 200 `ProfessorResponse` | ORQ-03: os dados de antes, para desfazer a edição inteira com o `PUT /internal/professors/{id}` |
 
 ## identity-service (IDA-04, pronto)
 

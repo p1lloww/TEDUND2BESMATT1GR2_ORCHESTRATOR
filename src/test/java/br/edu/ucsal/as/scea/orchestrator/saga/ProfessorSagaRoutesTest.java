@@ -124,6 +124,33 @@ class ProfessorSagaRoutesTest {
         assertThat(FakeServices.CALLS).isEmpty();
     }
 
+    /** ORQ-03 through the orchestrator: the 409 of the identity writes the data before back to the academic. */
+    @Test
+    void editionWithALoginTakenWritesTheDataBeforeBack() throws Exception {
+        FakeServices.ANSWERS.put("GET /professors/" + PROFESSOR_ID, Answer.json(200, PROFESSOR));
+        FakeServices.ANSWERS.put("PUT /internal/professors/" + PROFESSOR_ID, Answer.json(200,
+                "{\"professor\":" + PROFESSOR.replace("ana@ucsal.br", "admin@ucsal.br") + ",\"previousEmail\":\"ana@ucsal.br\"}"));
+        FakeServices.ANSWERS.put("PUT /internal/accounts/professors/" + PROFESSOR_ID + "/login", Answer.json(409,
+                "{\"status\":409,\"error\":\"Conflito\",\"message\":\"Este e-mail já é o login de outra conta.\","
+                        + "\"path\":\"/internal/accounts/professors/x/login\",\"timestamp\":\"2026-11-27T03:00:00-03:00\",\"fields\":[]}"));
+        String token = token("ADMIN");
+
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/professors/" + PROFESSOR_ID))
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)
+                .PUT(HttpRequest.BodyPublishers.ofString("""
+                        {"registrationNumber":"M-1","fullName":"Outro Nome","email":"admin@ucsal.br","phone":"71999990000"}"""))
+                .build(), HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(response.body()).contains("Este e-mail já é o login de outra conta.", "\"path\":\"/professors/" + PROFESSOR_ID);
+        assertThat(FakeServices.CALLS).extracting(Call::service, Call::method).containsExactly(
+                tuple("academic-service", "GET"), tuple("academic-service", "PUT"), tuple("identity-service", "PUT"),
+                tuple("academic-service", "PUT"));
+        // The compensation sends the data before, the name included.
+        assertThat(FakeServices.CALLS.getLast().body()).contains("\"fullName\":\"Ana Souza\"", "\"email\":\"ana@ucsal.br\"");
+        assertThat(FakeServices.CALLS).extracting(Call::authorization).containsOnly("Bearer " + token);
+    }
+
     private HttpResponse<String> post(String body, String token) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/professors"))
                 .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)

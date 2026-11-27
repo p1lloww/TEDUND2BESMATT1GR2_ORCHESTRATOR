@@ -1,12 +1,17 @@
 package br.edu.ucsal.as.scea.orchestrator.saga;
 
 import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.NewProfessor;
+import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.Professor;
+import br.edu.ucsal.as.scea.orchestrator.client.AcademicClient.ProfessorChanges;
 import br.edu.ucsal.as.scea.shared.security.AccessProfiles;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -21,13 +26,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/professors")
 @PreAuthorize(AccessProfiles.ADMIN)
-@Tag(name = "Docente (sagas)", description = "Cadastro de docente com a conta de acesso (RF015)")
+@Tag(name = "Docente (sagas)", description = "Cadastro e edição de docente com a conta de acesso (RF015, RF016)")
 public class ProfessorSagaController {
 
     private final ProfessorRegistrationSaga registration;
+    private final ProfessorUpdateSaga update;
 
-    public ProfessorSagaController(ProfessorRegistrationSaga registration) {
+    public ProfessorSagaController(ProfessorRegistrationSaga registration, ProfessorUpdateSaga update) {
         this.registration = registration;
+        this.update = update;
     }
 
     @PostMapping
@@ -36,5 +43,12 @@ public class ProfessorSagaController {
             + "conta for recusada, o docente é removido e o erro do identity é devolvido (ORQ-02)")
     public CreatedProfessorResponse register(@RequestBody NewProfessor request) {
         return registration.register(request);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Edita o docente (academic) e, se o e-mail mudou, troca o login da conta (identity); se a "
+            + "conta recusar, a edição inteira é desfeita e o erro do identity é devolvido (ORQ-03)")
+    public Professor update(@PathVariable UUID id, @RequestBody ProfessorChanges changes) {
+        return update.update(id, changes);
     }
 }
