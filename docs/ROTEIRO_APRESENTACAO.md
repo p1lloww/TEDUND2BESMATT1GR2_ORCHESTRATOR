@@ -164,6 +164,9 @@ Pontos para o Henrique explicar no código dele:
    (`sent_at` vazio). Então `docker compose start rabbitmq`: em poucos segundos `sent_at` é preenchido e o evento
    aparece na tela de Auditoria.
 
+Sem tempo para a versão manual, `scripts/verify-outbox.sh` faz a mesma prova sozinho e mostra cada conferência:
+operação com o RabbitMQ parado (201), evento esperando na outbox, log no audit depois de religar, uma vez só.
+
 > "O evento de auditoria é gravado na mesma transação da operação (D08); um agendador publica no RabbitMQ e só marca
 > como enviado quando o RabbitMQ confirma. Com o RabbitMQ fora do ar, nada se perde e o sistema não para."
 
