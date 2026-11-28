@@ -37,3 +37,6 @@ build/
 
 ### Logs of scripts/start.sh (INF-05)
 logs/
+
+# Python (docs/distribuicao/gerar.py)
+__pycache__/
