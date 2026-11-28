@@ -71,8 +71,9 @@ class ClientsConfig {
     }
 
     @Bean
-    RequestsClient requestsClient(@LoadBalanced RestClient.Builder services) {
-        return client(services, "http://requests-service", RequestsClient.class);
+    RequestsClient requestsClient(@LoadBalanced RestClient.Builder services,
+            @Value("${scea.demo.fail-step:}") String failStep) {
+        return DemoFailure.requests(client(services, "http://requests-service", RequestsClient.class), failStep);
     }
 
     private static <T> T client(RestClient.Builder builder, String baseUrl, Class<T> type) {

@@ -2,7 +2,7 @@
 
 > **2ª unidade (monólito → microsserviços):** este arquivo foi copiado do `docs/DECISOES.md` do repositório
 > `TEDUND1BESMATT1GR2_BACK` (arquivado em 09/11/2026), com D01 a D45 sem mudança de texto, e recebeu as decisões
-> **D46 a D57** da arquitetura em microsserviços (DOC-01). As decisões da 1ª unidade continuam valendo; as que a
+> **D46 a D58** da arquitetura em microsserviços (DOC-01). As decisões da 1ª unidade continuam valendo; as que a
 > 2ª unidade muda estão marcadas no topo de cada uma. A arquitetura está no `README.md` deste repositório e os
 > contratos entre serviços no `docs/CONTRATOS_INTERNOS.md`.
 
@@ -10,7 +10,7 @@ Registro das ambiguidades do cenário e da decisão do grupo para cada uma. As d
 
 Toda decisão nova entra aqui com a data. Se uma decisão mudar, não apague a antiga: marque como **substituída** e aponte a nova (ver "Histórico de mudanças" no fim).
 
-Última atualização: 27/11/2026 (decisões D46 a D57 da 2ª unidade, DOC-01)
+Última atualização: 28/11/2026 (D58, QUA-02)
 
 ---
 
@@ -558,7 +558,15 @@ Toda decisão nova entra aqui com a data. Se uma decisão mudar, não apague a a
 - **Decisão (27/11/2026, Robson):** `scripts/start.sh` (e `stop.sh`, `status.sh`) do ORCHESTRATOR roda o `.jar` de cada aplicação a partir da pasta dela, sobe antes o banco pelo `compose.yaml` dela (o `.jar` não traz o `spring-boot-docker-compose`), espera health e registro no Eureka, e segue a ordem infraestrutura → discovery → **audit** (cria a fila) → academic, identity, spaces, requests → orquestrador → **gateway** (por último). Serviço sem repositório na pasta é pulado com aviso; porta ocupada por outro programa para o script antes de subir.
 - **Situação:** fechada.
 
+## D58 — Falha provocada só para demonstrar a compensação da instalação
+- **Origem:** QUA-02, em 28/11/2026: o card pede a falha provocada e o estado final de cada saga. Três sagas falham com ações reais (e-mail que já é login → 409; identity parado → 503), mas nenhuma ação do usuário faz o passo 3 da instalação falhar: o requests confere no passo 1 as mesmas regras que confere no 3, e o spaces aceita software repetido.
+- **Opções avaliadas:** (1) parar o spaces: falha logo no 1º software, sem nada a desfazer; (2) mostrar só o teste com serviços falsos (`SoftwareInstallationRoutesTest`), sem o estado nos serviços reais; (3) uma falha provocada no orquestrador, desligada por padrão.
+- **Decisão (28/11/2026, Robson):** opção 3. Com `--scea.demo.fail-step=installation.mark-installed` na subida, o cliente do requests responde ao passo 3 o mesmo 503 de "serviço indisponível", sem chamar o serviço; os passos 1 e 2 são reais. Qualquer outro valor impede a subida; vazio (o padrão do `start.sh`) usa o cliente de verdade. Nunca é ligada por HTTP.
+- **Consequência no código:** `orchestrator.client.DemoFailure`, aplicada em `ClientsConfig.requestsClient`; o `scripts/verify-sagas.sh` reinicia o orquestrador com a propriedade e depois sem ela (`start_app` e `stop_pid` foram para o `lib.sh`).
+- **Situação:** fechada.
+
 ## Histórico de mudanças
+- **28/11/2026 — D58 nova (QUA-02):** falha provocada no passo 3 da saga da instalação, só por propriedade na subida do orquestrador, para demonstrar a compensação com os serviços reais; `scripts/verify-sagas.sh` prova as 4 compensações.
 - **28/11/2026 — D44 aplicada na 2ª unidade (QUA-04):** `scripts/prepare-demo.sh` do ORCHESTRATOR faz o mesmo que o da 1ª unidade, chamando o gateway (8080): os docentes de exemplo passam pela saga do cadastro (ORQ-02) e definem a senha pelo convite do Mailpit. Como o `start.sh` não liga o perfil `demo` do academic, o script cadastra pela API a UCSAL e o CCET quando não existem, com os mesmos dados do seed. Nenhuma decisão nova.
 - **27/11/2026 — D46 a D57 registradas (DOC-01):** as decisões da arquitetura em microsserviços, tomadas de 24/11 a 27/11/2026. D52 encerrada pelo EST-04. Marcadas no topo: D08 (mantida pela D48), D09 (complementada pela D49 e D54), D15 (parcialmente substituída pela D53), D16 (cumprida pela D47 e D50) e D23 (não refeita na 2ª unidade).
 - **17/10/2026 — D45 nova:** camadas do RNF027 dentro de cada módulo, e não Clean Architecture; registra a escolha feita no GES-03. Seção 3 do `GUIA_DO_SISTEMA.md`, "Objetivos da arquitetura", criada.

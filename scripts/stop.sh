@@ -4,16 +4,6 @@
 set -u
 source "$(dirname "$0")/lib.sh"
 
-stop_pid() {
-  local name="$1" pid waited=0
-  pid_alive "$name" || { rm -f "$LOGS/$name.pid"; return 0; }
-  pid=$(cat "$LOGS/$name.pid")
-  kill -TERM "$pid" 2>/dev/null
-  while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 30 ]; do sleep 1; waited=$((waited + 1)); done
-  if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null; warn "$name não parou em 30s: encerrado à força"; else ok "$name parado"; fi
-  rm -f "$LOGS/$name.pid"
-}
-
 info "Aplicações"
 if [ -f "$LOGS/front.pid" ]; then
   # npx starts ng serve as a child: stop the child first (the [n] keeps pkill from matching this script itself).
