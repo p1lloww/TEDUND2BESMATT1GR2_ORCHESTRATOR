@@ -27,7 +27,7 @@ Os clientes do orquestrador estão em `src/main/java/br/edu/ucsal/as/scea/orches
 | `PUT /internal/accounts/professors/{professorId}/login` | `{email}` | 204; 409; 404 sem conta | ORQ-03 passo |
 | `PATCH /internal/accounts/professors/{professorId}/deactivate` | — | 204; 404 | ORQ-04 passo |
 
-## requests-service (SOL-03, a implementar)
+## requests-service (SOL-03, pronto)
 
 A instalação de software (RF036) deixa de chamar o spaces direto: o orquestrador coordena os dois.
 
@@ -39,13 +39,30 @@ A instalação de software (RF036) deixa de chamar o spaces direto: o orquestrad
 `InstalledSoftware` é o `NewInstalledSoftware` do monólito, um por item da solicitação:
 `{name, downloadUrl, licenseType ("PROPRIETARY" | "FREE"), purpose, subjects: [string]}`.
 
-## spaces-service (ESP-03, a implementar)
+## spaces-service (ESP-03, pronto)
 
 | Rota | Corpo | Resposta | Saga |
 |---|---|---|---|
 | `POST /internal/spaces/{labId}/software` | `InstalledSoftware` | 201 `{softwareId}`; o mesmo `registerInstalledSoftware` do monólito (com o log) | ORQ-05 passo 2, um por software |
 | `DELETE /internal/spaces/{labId}/software/{softwareId}` | — | 204 (com o log) | ORQ-05 compensação |
 | `GET /internal/spaces/centers/{centerId}/active` | — | 200 `{"hasActiveSpaces": true\|false}`: o `CenterSpacesQuery.hasActiveSpaces` do monólito (D28) | usada pelo **academic** (EST-04) antes de inativar um CA; sem o spaces no ar, o academic responde 503 |
+
+## academic-service: leituras para spaces e requests (EST-03, pronto)
+
+A `AcademicApi` do monólito, uma rota por método, para os clientes do ESP-04 e do SOL-04. Fora das sagas: o
+spaces e o requests repassam o token do usuário em nome de quem trabalham (D54). Resultado vazio é **200 com o
+campo nulo**, não 404 (como no identity, IDA-04). As rotas de conta perguntam ao identity qual é o docente da
+conta: sem o identity, 503.
+
+| Rota | Corpo | Resposta | Método da `AcademicApi` |
+|---|---|---|---|
+| `GET /internal/centers/{centerId}/institution` | — | 200 `{institutionId}` (nulo se o CA não existe) | `findCenterInstitutionId` |
+| `GET /internal/centers/{centerId}/active` | — | 200 `{active}` | `isCenterActive` |
+| `GET /internal/accounts/{accountId}/center` | — | 200 `{centerId}` (nulo se a conta não tem docente ativo) | `findActiveAccountCenterId` |
+| `GET /internal/accounts/{accountId}/professor` | — | 200 `{professor: ProfessorSummary}` (nulo se a conta não tem docente ativo) | `findActiveAccountProfessor` |
+| `POST /internal/professors/summaries` | `{professorIds: [uuid]}` (até 200) | 200 `{professors: {"<id>": ProfessorSummary}}`; id desconhecido fica de fora | `findProfessors` |
+
+`ProfessorSummary` = `{professorId, fullName, centerId, centerName, institutionId}`, o record de `academic/api`.
 
 ## A saga da instalação (ORQ-05), para referência
 
