@@ -559,6 +559,7 @@ Toda decisão nova entra aqui com a data. Se uma decisão mudar, não apague a a
 - **Situação:** fechada.
 
 ## Histórico de mudanças
+- **28/11/2026 — D44 aplicada na 2ª unidade (QUA-04):** `scripts/prepare-demo.sh` do ORCHESTRATOR faz o mesmo que o da 1ª unidade, chamando o gateway (8080): os docentes de exemplo passam pela saga do cadastro (ORQ-02) e definem a senha pelo convite do Mailpit. Como o `start.sh` não liga o perfil `demo` do academic, o script cadastra pela API a UCSAL e o CCET quando não existem, com os mesmos dados do seed. Nenhuma decisão nova.
 - **27/11/2026 — D46 a D57 registradas (DOC-01):** as decisões da arquitetura em microsserviços, tomadas de 24/11 a 27/11/2026. D52 encerrada pelo EST-04. Marcadas no topo: D08 (mantida pela D48), D09 (complementada pela D49 e D54), D15 (parcialmente substituída pela D53), D16 (cumprida pela D47 e D50) e D23 (não refeita na 2ª unidade).
 - **17/10/2026 — D45 nova:** camadas do RNF027 dentro de cada módulo, e não Clean Architecture; registra a escolha feita no GES-03. Seção 3 do `GUIA_DO_SISTEMA.md`, "Objetivos da arquitetura", criada.
 - **15/10/2026 — Artefatos prontos para o envio (DOC-14):** o Documento de Distribuição de Tarefas (`docs/Distribuicao_de_Tarefas_SCEA_GR2.pdf`, 8 páginas, cerca de 0,5 MB) e o `docs/FUNCOES_MACRO_FORMULARIO.md` foram gerados de novo a partir do GitHub Project, com 83 cards concluídos de 84 (só o DOC-14 aberto). Os 5 integrantes conferiram e aprovaram o próprio parágrafo das funções macro. Nenhuma decisão nova.
