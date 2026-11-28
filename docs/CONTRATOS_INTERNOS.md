@@ -64,13 +64,14 @@ conta: sem o identity, 503.
 
 `ProfessorSummary` = `{professorId, fullName, centerId, centerName, institutionId}`, o record de `academic/api`.
 
-## A saga da instalação (ORQ-05), para referência
+## A saga da instalação (ORQ-05, pronto)
 
 ```
 PATCH /software-requests/{id}/install ──▶ orquestrador
   1. requests  POST  /internal/software-requests/{id}/install/check  ──▶ plano (laboratório + softwares)
   2. spaces    POST  /internal/spaces/{labId}/software               ──▶ um por software (guarda os ids)
   3. requests  PATCH /internal/software-requests/{id}/installed      ──▶ resposta ao front
-  se o 2 ou o 3 falhar: spaces DELETE /internal/spaces/{labId}/software/{softwareId} para cada id já registrado,
-  e o erro do serviço volta ao front
+  se o 2 ou o 3 falhar: spaces DELETE /internal/spaces/{labId}/software/{softwareId} para cada id já registrado
+  (do mais novo ao mais antigo), e o erro do serviço volta ao front; se uma remoção falhar, as outras continuam
+  e a resposta é 500 com quantos softwares ficaram no laboratório
 ```
