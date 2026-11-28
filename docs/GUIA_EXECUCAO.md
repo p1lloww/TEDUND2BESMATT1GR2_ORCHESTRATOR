@@ -84,7 +84,10 @@ discovery).
 3. Atribuir o perfil Colaborador na página do docente. Colaborador cadastra espaços e analisa as solicitações;
    Usuário reserva espaços e pede software.
 
-O roteiro completo da demonstração está em [ROTEIRO_APRESENTACAO.md](ROTEIRO_APRESENTACAO.md).
+Para não cadastrar tudo à mão, `scripts/prepare-demo.sh` cria pelo gateway as contas de exemplo (um colaborador e um
+usuário, com a senha definida pelo convite), os espaços e solicitações pendentes (QUA-04, D44). Se a senha do
+administrador foi trocada, informe-a: `SCEA_ADMIN_PASSWORD=<senha> scripts/prepare-demo.sh`. O roteiro completo da
+demonstração está em [ROTEIRO_APRESENTACAO.md](ROTEIRO_APRESENTACAO.md).
 
 ## 5. Painéis
 

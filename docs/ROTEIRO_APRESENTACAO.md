@@ -25,7 +25,10 @@ Duração prevista: **~20 minutos** de demonstração, mais as perguntas.
 cd TEDUND2BESMATT1GR2_ORCHESTRATOR
 scripts/start.sh --build --front   # ~2 min com build; sem --build, ~1 min
 scripts/status.sh                  # as 8 aplicações com HEALTH UP e EUREKA UP
+SCEA_ADMIN_PASSWORD=<senha atual do admin> scripts/prepare-demo.sh   # contas, espaços e solicitações de exemplo (QUA-04)
 ```
+
+Use `DEMO_DATE=<dia da apresentação>` se ela não for amanhã: as reservas de exemplo são para essa data.
 
 Abas abertas no navegador, nesta ordem:
 
@@ -43,10 +46,14 @@ Num terminal à vista, o log das sagas:
 tail -f logs/orchestrator.log | grep --line-buffered saga
 ```
 
-Contas: o administrador (`admin@scea.local`) e as contas de demonstração do CA **Centro Técnico Científico**:
-**Carla Demo Colaboradora** (`carla.demo@demo.scea.local`, Usuário + Colaborador) e **Bruno Demo Usuário**
-(`bruno.demo@demo.scea.local`, Usuário), com o laboratório **LAB-DEMO** já cadastrado. As senhas ficam fora do
-repositório.
+Contas criadas pelo `scripts/prepare-demo.sh` (D44), no CA **CCET** da **UCSAL**, com a senha de demonstração
+(`DEMO_PASSWORD`, padrão `Demo@2026`):
+
+| Conta | Perfis | O que já tem |
+|---|---|---|
+| `admin@scea.local` | Administrador | senha do `.env` do identity (ou a trocada depois) |
+| **Ana Paula Ribeiro** (`ana.ribeiro@demo.scea.local`) | Colaborador + Usuário | os espaços LAB-INF1 (laboratório, com 3 softwares), SALA-101 e AUD-CCET |
+| **Bruno Carvalho Santos** (`bruno.santos@demo.scea.local`) | Usuário | na data de uso: LAB-INF1 08:00–10:00 aprovada; LAB-INF1 09:00–11:00 e SALA-101 19:00–21:00 pendentes; PostgreSQL para o LAB-INF1 pendente |
 
 ## 1. Abertura: a arquitetura (Robson, 2 min)
 
@@ -87,7 +94,7 @@ Opcional: `scripts/status.sh` mostra a coluna EUREKA de cada um.
 Com o terminal do log das sagas à vista.
 
 **ORQ-02: cadastro (caminho feliz)**
-1. Estrutura → Docentes → **Cadastrar docente** no Centro Técnico Científico, com um e-mail novo.
+1. Estrutura → Docentes → **Cadastrar docente** no CCET, com um e-mail novo.
 2. Log: `1/2 academic: docente cadastrado` → `2/2 identity: conta criada e convite enviado`.
 3. Aba do **Mailpit**: o convite chegou; abrir o link e definir a senha (a tela é a da 1ª unidade).
 
@@ -113,11 +120,12 @@ revoga convites e tokens). Se o identity falhar, o docente é reativado.
 
 ## 5. Espaços e solicitações (Henrique, 5 min)
 
-1. Entrar como **Carla** (colaboradora): menu Espaços e Solicitações. Abrir o **LAB-DEMO** (inventário de software,
+1. Entrar como **Ana** (colaboradora): menu Espaços e Solicitações. Abrir o **LAB-INF1** (inventário de software,
    tipo de computador) e mostrar o cadastro de espaço.
-2. Entrar como **Bruno** (usuário, outra janela anônima): Solicitações → **Espaços** (catálogo da IES dele, RF029) →
-   **Nova reserva** no LAB-DEMO. Depois **Software** → **Nova solicitação** para o LAB-DEMO.
-3. Voltar à Carla: **Analisar reservas** → aprovar a reserva.
+2. Entrar como **Bruno** (usuário, outra janela anônima): Solicitações → **Espaços** (catálogo da IES dele, com o
+   período 08:00–10:00 do LAB-INF1 ocupado, RF029) → **Reservas** (as três de exemplo).
+3. Voltar à Ana: **Analisar reservas** → aprovar a da SALA-101; a do LAB-INF1 09:00–11:00 se sobrepõe à aprovada
+   (RN019) e é recusada ao aprovar.
 
 Pontos para o Henrique explicar no código dele:
 - o módulo migrado do monólito (mesmas regras e testes), com o banco próprio (portas 5435 e 5436);
@@ -127,9 +135,9 @@ Pontos para o Henrique explicar no código dele:
 
 ## 6. Saga da instalação de software (Henrique e Robson, 2 min)
 
-1. Carla → **Analisar software** → aprovar a solicitação do Bruno → **Concluir instalação**.
+1. Ana → **Analisar software** → aprovar o PostgreSQL pedido pelo Bruno → **Concluir instalação**.
 2. Log: `1/3 requests: pode ser instalada` → `2/3 spaces: software registrado` → `3/3 requests: Instalada`.
-3. Abrir o LAB-DEMO: o software está no inventário.
+3. Abrir o LAB-INF1: o PostgreSQL está no inventário.
 
 > Henrique: "No monólito, marcar Instalada e registrar o software no laboratório era uma transação só. Agora a
 > solicitação está no requests e o inventário no spaces; por isso o requests separou a instalação em dois passos:

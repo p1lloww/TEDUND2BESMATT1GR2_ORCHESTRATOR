@@ -59,6 +59,7 @@ scripts/start.sh --build    # empacota tudo de novo antes (necessário depois de
 scripts/start.sh --front    # também o front da 1ª unidade em http://localhost:4200
 scripts/status.sh           # o que está no ar: processo, health, registro no Eureka e banco de cada aplicação
 scripts/stop.sh             # para tudo (aplicações saem do Eureka; bancos e filas ficam nos volumes)
+scripts/prepare-demo.sh     # com o sistema no ar: contas, espaços e solicitações de exemplo (QUA-04, D44)
 ```
 
 - Cada aplicação roda o próprio `.jar` a partir da sua pasta (lê o `.env` dela; se faltar, é criado do
