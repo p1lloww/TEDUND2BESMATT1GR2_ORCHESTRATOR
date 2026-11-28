@@ -60,6 +60,7 @@ scripts/start.sh --front    # também o front da 1ª unidade em http://localhost
 scripts/status.sh           # o que está no ar: processo, health, registro no Eureka e banco de cada aplicação
 scripts/stop.sh             # para tudo (aplicações saem do Eureka; bancos e filas ficam nos volumes)
 scripts/prepare-demo.sh     # com o sistema no ar: contas, espaços e solicitações de exemplo (QUA-04, D44)
+scripts/verify-outbox.sh    # com o sistema no ar: prova da outbox com o RabbitMQ parado (QUA-03, D48)
 ```
 
 - Cada aplicação roda o próprio `.jar` a partir da sua pasta (lê o `.env` dela; se faltar, é criado do
