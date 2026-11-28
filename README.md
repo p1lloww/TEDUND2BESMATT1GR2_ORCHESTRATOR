@@ -9,6 +9,9 @@ Este repositório reúne:
 - a **infraestrutura compartilhada** (`compose.yaml`): RabbitMQ e Mailpit;
 - a documentação e os scripts do sistema inteiro.
 
+> **Subir o sistema inteiro** (os 8 projetos, a infraestrutura e o front, com um comando): veja o
+> [guia de execução](docs/GUIA_EXECUCAO.md).
+
 ## Arquitetura
 
 ![Diagrama C4 de contêineres do SCEA em microsserviços](docs/c4/c4-nivel2-microsservicos.png)
