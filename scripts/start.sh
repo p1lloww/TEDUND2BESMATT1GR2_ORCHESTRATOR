@@ -59,7 +59,8 @@ start_app() {
   jar=$(ls "$dir"/target/*-SNAPSHOT.jar 2>/dev/null | head -1)
   if [ "$BUILD" = true ] || [ -z "$jar" ]; then
     echo "  … empacotando $name"
-    (cd "$dir" && ./mvnw -q -DskipTests package >"$LOGS/$name.build.log" 2>&1) \
+    # "sh ./mvnw": works even when the wrapper came from Git without the execute permission.
+    (cd "$dir" && sh ./mvnw -q -DskipTests package >"$LOGS/$name.build.log" 2>&1) \
       || { fail "$name não compilou (logs/$name.build.log)"; return 1; }
     jar=$(ls "$dir"/target/*-SNAPSHOT.jar | head -1)
   fi
