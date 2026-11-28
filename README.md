@@ -78,6 +78,16 @@ gateway ──(POST /professors etc.)──▶ orchestrator ──clientes @Http
                                         └ erro de um serviço ──▶ o mesmo status e o mesmo JSON de erro ao front
 ```
 
+| Rota pública (pelo gateway) | Perfil | Passos | Compensação |
+|---|---|---|---|
+| `POST /professors` (ORQ-02) | Administrador | academic cria o docente → identity cria a conta e o convite | academic remove o docente |
+| `PUT /professors/{id}` (ORQ-03) | Administrador | academic edita → identity troca o login, se o e-mail mudou | academic regrava os dados de antes |
+| `PATCH /professors/{id}/deactivate` (ORQ-04) | Administrador | academic inativa → identity bloqueia a conta | academic reativa o docente |
+| `PATCH /software-requests/{id}/install` (ORQ-05) | Colaborador | requests confere (RN015) → spaces registra cada software → requests marca Instalada | spaces remove os softwares registrados |
+
+Se a compensação também falha, a resposta é **500** com a mensagem do que ficou pela metade, e o log do orquestrador
+diz o que corrigir à mão.
+
 Os contratos das rotas internas que ele chama estão em [docs/CONTRATOS_INTERNOS.md](docs/CONTRATOS_INTERNOS.md). As
 decisões da arquitetura (D46 a D57, além das da 1ª unidade) estão em [docs/DECISOES.md](docs/DECISOES.md).
 
