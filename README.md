@@ -61,6 +61,7 @@ scripts/status.sh           # o que está no ar: processo, health, registro no E
 scripts/stop.sh             # para tudo (aplicações saem do Eureka; bancos e filas ficam nos volumes)
 scripts/prepare-demo.sh     # com o sistema no ar: contas, espaços e solicitações de exemplo (QUA-04, D44)
 scripts/verify-outbox.sh    # com o sistema no ar: prova da outbox com o RabbitMQ parado (QUA-03, D48)
+scripts/verify-sagas.sh     # com o sistema no ar e o prepare-demo: compensação das 4 sagas, com a falha provocada (QUA-02, D58)
 ```
 
 - Cada aplicação roda o próprio `.jar` a partir da sua pasta (lê o `.env` dela; se faltar, é criado do
@@ -94,7 +95,7 @@ Se a compensação também falha, a resposta é **500** com a mensagem do que fi
 diz o que corrigir à mão.
 
 Os contratos das rotas internas que ele chama estão em [docs/CONTRATOS_INTERNOS.md](docs/CONTRATOS_INTERNOS.md). As
-decisões da arquitetura (D46 a D57, além das da 1ª unidade) estão em [docs/DECISOES.md](docs/DECISOES.md).
+decisões da arquitetura (D46 a D58, além das da 1ª unidade) estão em [docs/DECISOES.md](docs/DECISOES.md).
 
 ```bash
 cp .env.example .env      # uma vez; SCEA_JWT_SECRET igual ao dos outros serviços

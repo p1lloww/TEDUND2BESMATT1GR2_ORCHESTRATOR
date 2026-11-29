@@ -46,41 +46,6 @@ info "Infraestrutura (RabbitMQ e Mailpit)"
 ok "RabbitMQ e Mailpit no ar"
 
 # ---------------------------------------------------------------- 2..7. applications
-start_app() {
-  local entry="$1" name repo port db dir jar
-  name=$(field "$entry" 1); repo=$(field "$entry" 2); port=$(field "$entry" 3); db=$(field "$entry" 4)
-  dir=$(repo_dir "$repo")
-  if [ ! -d "$dir" ]; then warn "$name: repositório $(basename "$dir") não encontrado, pulando"; return 0; fi
-  if pid_alive "$name" && health_up "$port"; then ok "$name já estava no ar (:$port)"; return 0; fi
-
-  if [ ! -f "$dir/.env" ] && [ -f "$dir/.env.example" ]; then
-    cp "$dir/.env.example" "$dir/.env"; warn "$name: .env criado a partir do .env.example"
-  fi
-  jar=$(ls "$dir"/target/*-SNAPSHOT.jar 2>/dev/null | head -1)
-  if [ "$BUILD" = true ] || [ -z "$jar" ]; then
-    echo "  … empacotando $name"
-    # "sh ./mvnw": works even when the wrapper came from Git without the execute permission.
-    (cd "$dir" && sh ./mvnw -q -DskipTests package >"$LOGS/$name.build.log" 2>&1) \
-      || { fail "$name não compilou (logs/$name.build.log)"; return 1; }
-    jar=$(ls "$dir"/target/*-SNAPSHOT.jar | head -1)
-  fi
-  # Its own PostgreSQL: the .jar does not carry spring-boot-docker-compose, so the script starts it (D50).
-  if [ "$db" != "-" ]; then
-    (cd "$dir" && docker compose up -d --wait --quiet-pull >>"$LOGS/$name.log" 2>&1) \
-      || { fail "$name: o banco (porta $db) não subiu (logs/$name.log)"; return 1; }
-  fi
-  # From its own directory, so it reads its .env (spring.config.import). The "&" applies only to the java command,
-  # so the pid saved is the one of the JVM, which stop.sh stops gracefully.
-  (cd "$dir" || exit 1; nohup java -jar "$jar" >>"$LOGS/$name.log" 2>&1 & echo $! >"$LOGS/$name.pid")
-  local waited=0
-  until health_up "$port" && { [ "$name" = discovery ] || [ "$(eureka_status "$name")" = UP ]; }; do
-    if ! pid_alive "$name"; then fail "$name parou ao subir. Últimas linhas de logs/$name.log:"; tail -15 "$LOGS/$name.log"; return 1; fi
-    if [ "$waited" -ge "$WAIT_SECONDS" ]; then fail "$name não ficou pronto em ${WAIT_SECONDS}s (logs/$name.log)"; return 1; fi
-    sleep 2; waited=$((waited + 2))
-  done
-  ok "$name no ar (:$port$([ "$db" != "-" ] && echo ", banco :$db")) em ${waited}s"
-}
-
 info "Aplicações"
 for entry in "${APPS[@]}"; do
   start_app "$entry" || { echo; fail "Parando: corrija o erro acima e rode scripts/stop.sh antes de tentar de novo."; exit 1; }

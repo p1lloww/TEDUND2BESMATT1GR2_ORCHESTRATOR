@@ -112,11 +112,34 @@ Com o terminal do log das sagas à vista.
 > compensação, que remove o docente. Para o usuário, é como se nada tivesse acontecido. A compensação também é
 > auditada (D55)."
 
-**ORQ-03: edição com troca de e-mail** — editar o docente criado e trocar o e-mail: log com academic → identity
-(troca do login). Se o identity recusar, o academic volta aos dados de antes.
+**ORQ-03: compensação da edição** — abrir o docente do caminho feliz → Editar → trocar o **nome** e pôr o e-mail
+**`admin@scea.local`**.
+1. A tela mostra o mesmo 409 embaixo do campo de e-mail.
+2. Log: `1/2 academic: docente atualizado` → `2/2 identity falhou (409): compensando o passo 1` →
+   `compensação: docente … voltou aos dados de antes; nada ficou pela metade`.
+3. Recarregar o detalhe: o **nome de antes** também voltou, não só o e-mail (D55).
 
-**ORQ-04: inativação** — inativar o docente com um motivo: log com academic (inativa) → identity (bloqueia a conta,
-revoga convites e tokens). Se o identity falhar, o docente é reativado.
+**ORQ-04: compensação da inativação** — a única que precisa derrubar um serviço; fica para o `verify-sagas.sh`
+(abaixo), porque sem o identity o gateway não confere o token e a tela toda dá 503. Explicar pelo log:
+`1/2 academic: docente inativado` → `2/2 identity falhou (O serviço de contas de acesso está indisponível…)` →
+`compensação: docente … reativado`, e o histórico ganha "Inativação desfeita…" em vez de perder a inativação.
+
+**As 4 compensações de uma vez:** `scripts/verify-sagas.sh` (QUA-02), de preferência **antes** da apresentação ou
+no fim, porque ele para o identity e reinicia o orquestrador por alguns segundos:
+
+```bash
+SCEA_ADMIN_PASSWORD=<senha atual do admin> scripts/verify-sagas.sh
+```
+
+| Saga | Falha provocada | Compensação no log | Estado conferido nos dois serviços |
+|---|---|---|---|
+| Cadastro (ORQ-02) | e-mail já é o login do admin → identity 409 | `docente … removido` | academic sem o docente · identity sem conta nova · audit `CREATE UPDATE` |
+| Edição (ORQ-03) | nome novo + e-mail do admin → identity 409 | `voltou aos dados de antes` | academic com nome e e-mail de antes · login da conta igual · audit `CREATE UPDATE UPDATE` |
+| Inativação (ORQ-04) | identity-service **parado** → 503 | `docente … reativado` | academic ACTIVE com "Inativação desfeita…" · conta ainda ACTIVE quando o identity volta |
+| Instalação (ORQ-05) | orquestrador com `scea.demo.fail-step=installation.mark-installed` (D58) → passo 3 responde 503 | `compensando 2 software(s)` → `2 software(s) removido(s)` | requests com a solicitação APPROVED · spaces sem os 2 softwares no LAB-INF1 |
+
+No fim ele desfaz o que criou: a solicitação do teste é instalada normalmente (prova de que o sistema voltou), os
+softwares saem do laboratório e o docente de teste é inativado.
 
 ## 5. Espaços e solicitações (Henrique, 5 min)
 
@@ -145,6 +168,9 @@ Pontos para o Henrique explicar no código dele:
 >
 > Robson: "O orquestrador chama os dois na ordem; se marcar Instalada falhar, ele remove os softwares que já
 > registrou no laboratório."
+
+Nenhuma ação do usuário faz o passo 3 falhar (o requests confere as mesmas regras no passo 1); por isso a
+compensação da instalação é mostrada pelo `verify-sagas.sh`, com a falha provocada da D58 (tabela da parte 4).
 
 ## 7. Auditoria com outbox e RabbitMQ (Robson, 3 min)
 
