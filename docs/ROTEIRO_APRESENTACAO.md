@@ -119,13 +119,17 @@ Com o terminal do log das sagas à vista.
    `compensação: docente … voltou aos dados de antes; nada ficou pela metade`.
 3. Recarregar o detalhe: o **nome de antes** também voltou, não só o e-mail (D55).
 
-**ORQ-04: compensação da inativação** — a única que precisa derrubar um serviço; fica para o `verify-sagas.sh`
-(abaixo), porque sem o identity o gateway não confere o token e a tela toda dá 503. Explicar pelo log:
-`1/2 academic: docente inativado` → `2/2 identity falhou (O serviço de contas de acesso está indisponível…)` →
+**ORQ-04: compensação da inativação** — precisa de um docente **sem conta de acesso** (o estado que sobra quando a
+compensação do cadastro falha), que só se cria direto no academic; fica para o `verify-sagas.sh` (abaixo). Explicar
+pelo log: `1/2 academic: docente inativado` → `2/2 identity falhou (identity-service answered 404)` →
 `compensação: docente … reativado`, e o histórico ganha "Inativação desfeita…" em vez de perder a inativação.
 
+Se perguntarem "e se o identity cair?": a inativação responde 503 e **nada muda**, mas sem compensação, porque o
+próprio academic já pergunta ao identity o id da conta para montar a resposta do passo 1 (EST-04) e desfaz a
+transação.
+
 **As 4 compensações de uma vez:** `scripts/verify-sagas.sh` (QUA-02), de preferência **antes** da apresentação ou
-no fim, porque ele para o identity e reinicia o orquestrador por alguns segundos:
+no fim, porque ele reinicia o orquestrador por alguns segundos:
 
 ```bash
 SCEA_ADMIN_PASSWORD=<senha atual do admin> scripts/verify-sagas.sh
@@ -135,11 +139,11 @@ SCEA_ADMIN_PASSWORD=<senha atual do admin> scripts/verify-sagas.sh
 |---|---|---|---|
 | Cadastro (ORQ-02) | e-mail já é o login do admin → identity 409 | `docente … removido` | academic sem o docente · identity sem conta nova · audit `CREATE UPDATE` |
 | Edição (ORQ-03) | nome novo + e-mail do admin → identity 409 | `voltou aos dados de antes` | academic com nome e e-mail de antes · login da conta igual · audit `CREATE UPDATE UPDATE` |
-| Inativação (ORQ-04) | identity-service **parado** → 503 | `docente … reativado` | academic ACTIVE com "Inativação desfeita…" · conta ainda ACTIVE quando o identity volta |
+| Inativação (ORQ-04) | docente cadastrado só no academic, **sem conta** → identity 404 | `docente … reativado` | academic ACTIVE com "Inativação desfeita…" · identity ainda sem conta · audit `CREATE DEACTIVATE UPDATE` |
 | Instalação (ORQ-05) | orquestrador com `scea.demo.fail-step=installation.mark-installed` (D58) → passo 3 responde 503 | `compensando 2 software(s)` → `2 software(s) removido(s)` | requests com a solicitação APPROVED · spaces sem os 2 softwares no LAB-INF1 |
 
 No fim ele desfaz o que criou: a solicitação do teste é instalada normalmente (prova de que o sistema voltou), os
-softwares saem do laboratório e o docente de teste é inativado.
+softwares saem do laboratório e os docentes de teste são inativados.
 
 ## 5. Espaços e solicitações (Henrique, 5 min)
 

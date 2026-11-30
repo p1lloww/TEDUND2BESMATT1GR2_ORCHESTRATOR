@@ -5,11 +5,14 @@
 #
 #   1. registration  e-mail that is already the login of the admin ──▶ identity 409 ──▶ academic DELETE
 #   2. edition       new name + e-mail of the admin                ──▶ identity 409 ──▶ academic PUT with the data before
-#   3. deactivation  identity-service STOPPED (call straight to the orchestrator: the gateway needs the identity)
-#                                                                  ──▶ identity 503 ──▶ academic reactivate
+#   3. deactivation  professor WITHOUT account, registered straight in the academic (the state a failed compensation
+#                    of the registration leaves)                   ──▶ identity 404 ──▶ academic reactivate
+#                    Not the identity-service stopped: the academic itself asks the identity for the account id of
+#                    the professor in its answer (EST-04), so the step 1 is already refused with 503 and there is
+#                    nothing to compensate.
 #   4. installation  orchestrator restarted with the failure of the step 3 on (D58)
 #                                                                  ──▶ requests 503 ──▶ spaces DELETE of the 2 softwares
-#   cleanup: the test professor is deactivated; the test request is installed normally and its softwares removed
+#   cleanup: the test professors are deactivated; the test request is installed normally and its softwares removed
 #
 # With the whole system up (scripts/start.sh) and the example accounts (scripts/prepare-demo.sh). Needs curl, jq and
 # docker. Whatever happens, the identity-service and the normal orchestrator are left running.
@@ -28,7 +31,7 @@ env_value() {
 IDENTITY_ENV="$SCEA_HOME/TEDUND2BESMATT1GR2_IDENTITY/.env"
 [ -f "$IDENTITY_ENV" ] || IDENTITY_ENV="$IDENTITY_ENV.example"
 API=${SCEA_GATEWAY_URL:-http://localhost:8080}
-ORCHESTRATOR_URL=http://localhost:8090
+ACADEMIC_URL=http://localhost:8081
 ADMIN_EMAIL=${SCEA_ADMIN_EMAIL:-$(env_value "$IDENTITY_ENV" SCEA_ADMIN_EMAIL)}
 ADMIN_PASSWORD=${SCEA_ADMIN_PASSWORD:-$(env_value "$IDENTITY_ENV" SCEA_ADMIN_PASSWORD)}
 DEMO_PASSWORD=${DEMO_PASSWORD:-Demo@2026}
@@ -165,24 +168,31 @@ check "identity: o login da conta continua o e-mail de antes" "$email" \
 check "audit: cadastro, edição e compensação (D55)" "CREATE UPDATE UPDATE" "$(audit_operations "$professor" 3)"
 
 # ---------------------------------------------------------------------------------------------- 3. deactivation
-info "3. Inativação de docente (ORQ-04): o identity-service fora do ar"
-stop_pid identity-service
+info "3. Inativação de docente (ORQ-04): docente sem conta de acesso"
+# Straight to the academic (127.0.0.1:8081, D54): the step 1 of the registration without the step 2, as a failed
+# compensation of the ORQ-02 would leave it.
+call "$ACADEMIC_URL" "$admin" POST /internal/professors "$(json --arg c "$center" --arg r "QUA02-S$tag" \
+  --arg e "qua02.s$tag@demo.scea.local" \
+  '{centerId: $c, registrationNumber: $r, fullName: "Docente Sem Conta", email: $e, phone: "71999990203"}')"
+[ "$STATUS" = 201 ] || stop_here "o docente sem conta não foi cadastrado no academic ($STATUS): $(head -c 300 "$TMP/body")"
+orphan=$(value .id)
+ok "docente QUA02-S$tag cadastrado só no academic, sem conta no identity"
 mark=$(log_mark)
-call "$ORCHESTRATOR_URL" "$admin" PATCH "/professors/$professor/deactivate" '{"reason": "Demonstração da compensação"}'
-check "o orquestrador responde 503 (identity indisponível)" 503 "$STATUS"
-check "com a mensagem do serviço que caiu" yes "$(value .message | grep -q 'contas de acesso está indisponível' && echo yes || echo no)"
+call "$API" "$admin" PATCH "/professors/$orphan/deactivate" '{"reason": "Demonstração da compensação"}'
+check "o front recebe 404 do identity" 404 "$STATUS"
+check "com a mensagem do identity" "Conta de acesso do docente não encontrada." "$(value .message)"
 show_log "$mark"
-check "log: o passo 2 falhou e o docente foi reativado" "sim sim" \
-  "$(logged "$mark" "2/2 identity falhou") $(logged "$mark" "compensação: docente .* reativado")"
+check "log: o passo 2 falhou e o docente foi reativado" "sim sim sim" \
+  "$(logged "$mark" "1/2 academic: docente .* inativado") $(logged "$mark" "2/2 identity falhou") \
+$(logged "$mark" "compensação: docente .* reativado")"
 check "academic: o docente continua ACTIVE" ACTIVE \
-  "$(sql scea-academic "select status from scea.academic_professor where id = '$professor'")"
+  "$(sql scea-academic "select status from scea.academic_professor where id = '$orphan'")"
 check "academic: o histórico ganhou a inativação e o desfazer (D55)" "INACTIVE ACTIVE" \
-  "$(sql scea-academic "select string_agg(status, ' ' order by changed_at) from (select status, changed_at from scea.academic_professor_status_history where professor_id = '$professor' order by changed_at desc limit 2) last_two")"
-start_app "$IDENTITY_ENTRY"
-check "identity: de volta, a conta continua ACTIVE" ACTIVE \
-  "$(sql scea-identity "select status from scea.identity_user_account where professor_id = '$professor'")"
-admin=$(login "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
-call "$API" "$admin" GET "/professors/$professor"
+  "$(sql scea-academic "select string_agg(status, ' ' order by changed_at) from (select status, changed_at from scea.academic_professor_status_history where professor_id = '$orphan' order by changed_at desc limit 2) last_two")"
+check "identity: continua sem conta para o docente" 0 \
+  "$(sql scea-identity "select count(*) from scea.identity_user_account where professor_id = '$orphan'")"
+check "audit: cadastro, inativação e compensação (D55)" "CREATE DEACTIVATE UPDATE" "$(audit_operations "$orphan" 3)"
+call "$API" "$admin" GET "/professors/$orphan"
 check "pelo gateway, o administrador vê o docente ACTIVE com \"Inativação desfeita…\"" "ACTIVE sim" \
   "$(value .status) $(value '.statusHistory[].reason' | grep -q '^Inativação desfeita' && echo sim || echo não)"
 
@@ -226,6 +236,9 @@ done
 ok "softwares do teste removidos do LAB-INF1"
 call "$API" "$admin" PATCH "/professors/$professor/deactivate" '{"reason": "Fim da demonstração das compensações"}'
 check "docente de teste QUA02-$tag inativado pelo caminho feliz" 200 "$STATUS"
+# Without an account the saga always compensates, so the professor of the scenario 3 is deactivated in the academic.
+call "$ACADEMIC_URL" "$admin" PATCH "/internal/professors/$orphan/deactivate" '{"reason": "Fim da demonstração das compensações"}'
+check "docente sem conta QUA02-S$tag inativado no academic" 200 "$STATUS"
 
 echo
 if [ "$FAILURES" -eq 0 ]; then

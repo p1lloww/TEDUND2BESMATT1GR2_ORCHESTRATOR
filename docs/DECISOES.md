@@ -10,7 +10,7 @@ Registro das ambiguidades do cenário e da decisão do grupo para cada uma. As d
 
 Toda decisão nova entra aqui com a data. Se uma decisão mudar, não apague a antiga: marque como **substituída** e aponte a nova (ver "Histórico de mudanças" no fim).
 
-Última atualização: 28/11/2026 (D58, QUA-02)
+Última atualização: 30/11/2026 (QUA-02, falha da inativação)
 
 ---
 
@@ -566,6 +566,7 @@ Toda decisão nova entra aqui com a data. Se uma decisão mudar, não apague a a
 - **Situação:** fechada.
 
 ## Histórico de mudanças
+- **30/11/2026 — QUA-02 ajustado, sem decisão nova:** a falha da inativação (ORQ-04) no `scripts/verify-sagas.sh` deixou de ser o identity-service parado, que a origem da D58 cita: desde o EST-04 o academic pede ao identity o id da conta para montar a resposta do passo 1, então com o identity parado o passo 1 já responde 503 e não há o que compensar. A falha passou a ser um docente sem conta, cadastrado direto no academic: o identity responde 404 e o academic reativa o docente.
 - **28/11/2026 — D58 nova (QUA-02):** falha provocada no passo 3 da saga da instalação, só por propriedade na subida do orquestrador, para demonstrar a compensação com os serviços reais; `scripts/verify-sagas.sh` prova as 4 compensações.
 - **28/11/2026 — D44 aplicada na 2ª unidade (QUA-04):** `scripts/prepare-demo.sh` do ORCHESTRATOR faz o mesmo que o da 1ª unidade, chamando o gateway (8080): os docentes de exemplo passam pela saga do cadastro (ORQ-02) e definem a senha pelo convite do Mailpit. Como o `start.sh` não liga o perfil `demo` do academic, o script cadastra pela API a UCSAL e o CCET quando não existem, com os mesmos dados do seed. Nenhuma decisão nova.
 - **27/11/2026 — D46 a D57 registradas (DOC-01):** as decisões da arquitetura em microsserviços, tomadas de 24/11 a 27/11/2026. D52 encerrada pelo EST-04. Marcadas no topo: D08 (mantida pela D48), D09 (complementada pela D49 e D54), D15 (parcialmente substituída pela D53), D16 (cumprida pela D47 e D50) e D23 (não refeita na 2ª unidade).
